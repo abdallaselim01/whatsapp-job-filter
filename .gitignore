@@ -1,0 +1,27 @@
+# Allowlist: ignore everything, then re-include only the source files.
+# Anything new (data, logs, backups, sessions, keys, exports) stays untracked unless it is added here on purpose.
+*
+
+!.gitignore
+!LICENSE
+!README.md
+!start-server.bat
+!start-server.vbs
+!stop-server.bat
+
+!.github/
+!.github/**
+
+!scripts/
+!scripts/**
+
+!whatsapp-job-filter/
+!whatsapp-job-filter/package.json
+!whatsapp-job-filter/package-lock.json
+!whatsapp-job-filter/settings.json
+!whatsapp-job-filter/ai_chain.json
+!whatsapp-job-filter/.env.example
+!whatsapp-job-filter/domain_terms.example.json
+!whatsapp-job-filter/prompt.example.md
+!whatsapp-job-filter/src/
+!whatsapp-job-filter/src/**

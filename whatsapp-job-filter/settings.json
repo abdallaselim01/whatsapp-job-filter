@@ -1,0 +1,83 @@
+{
+  "ai": {
+    "chainPasses": 3,
+    "passPauseMs": 10000,
+    "passPauseRateLimitMs": 25000,
+    "requestTimeoutMs": 25000,
+    "minuteBlockDefaultMs": 60000,
+    "minuteBlockMaxMs": 120000,
+    "dayBlockDefaultMs": 1800000,
+    "dayBlockMaxMs": 10800000,
+    "techRetryDelayMs": 10000,
+    "techRetryMax": 6
+  },
+  "preFilter": {
+    "minTextLength": 25,
+    "standaloneLinkMinText": 15
+  },
+  "telegram": {
+    "retryAfterMaxMs": 120000,
+    "startupDrainDelayMs": 3000,
+    "failureAlertTextMaxChars": 800,
+    "quickRetryDelaysMs": [2000, 4000],
+    "attemptTimeoutMs": 12000,
+    "queueBackoffMs": [5000, 10000, 20000, 30000, 60000],
+    "lateNoteAfterMs": 60000,
+    "systemMessageMaxAgeHours": 3,
+    "alertMaxAgeHours": 72
+  },
+  "groupLinks": {
+    "fetchTimeoutMs": 8000
+  },
+  "whatsapp": {
+    "downtimeThresholdMs": 600000,
+    "downtimeGraceMs": 120000,
+    "reconnectBaseMs": 3000,
+    "reconnectMaxMs": 60000,
+    "appendQuietMs": 20000,
+    "appendMaxMs": 90000,
+    "channelResubscribeDefaultMs": 300000,
+    "channelResubscribeMinMs": 60000,
+    "channelResubscribeFactor": 0.8,
+    "connectTimeoutMs": 60000,
+    "keepAliveIntervalMs": 15000
+  },
+  "heartbeat": {
+    "statsTailMaxBytes": 16777216,
+    "hours": [9, 21],
+    "minGapMs": 300000
+  },
+  "alerts": {
+    "settingsInvalidDelayMs": 90000,
+    "logoutReminderMs": 43200000
+  },
+  "maintenance": {
+    "startDelayMs": 120000,
+    "checkEveryMs": 3600000,
+    "jobTimeoutMs": 1800000,
+    "jobMaxBufferBytes": 67108864,
+    "dbBackup": { "maxAgeHours": 24, "keep": 7 },
+    "sessionBackup": { "maxAgeHours": 24, "keep": 3 },
+    "decisionsExport": { "maxAgeHours": 24, "keep": 7, "settleMs": 900000 },
+    "statsLog": { "rotateBytes": 8388608, "keepTailBytes": 1048576, "keep": 3 },
+    "dupHashes": { "keepDays": 2, "everyHours": 24 }
+  },
+  "groupRegistry": { "flushEveryMs": 60000 },
+  "watchdog": { "logTrimBytes": 2097152, "logKeepLines": 3000, "serverLogRotateBytes": 26214400, "pendingNoticeMaxAgeHours": 6 },
+  "restart": { "idleWaitMaxMs": 90000, "idleStableMs": 3000, "idlePollMs": 1000 },
+  "guard": { "alertMinGapMs": 600000, "exitDelayMs": 5000, "rejectionLimit": 5, "rejectionWindowMs": 600000 },
+  "health": {
+    "tickMs": 600000,
+    "silenceMs": 5400000,
+    "activeHoursFrom": 8,
+    "activeHoursTo": 23,
+    "minFreeBytes": 2147483648,
+    "integrityHour": 4
+  },
+  "logs": {
+    "recycleTimeoutMs": 30000,
+    "baileysRotateBytes": 5242880,
+    "baileysMaxRunBytes": 20971520,
+    "keepRotations": 3
+  }
+}
