@@ -1,0 +1,31 @@
+{
+  "_readme": "Template. Copy this file to domain_terms.json and adapt it to your job category and language (domain_terms.json is not tracked by git). Matching runs on normalized text (ة->ه, ى->ي), so write terms that way. domainWords and adminRulePhrases are plain phrases; the other lists are regular expressions. An empty list switches its rule off. domainWords: a message with a request word or job noun AND one of these goes to the AI even if it carries group links. adminRulePhrases: marks a group's admin-rules message. jobSeekerPatterns, cvServiceWords: not job offers. rentalWords + equipmentWords: a message matching both is a rental request, not a job.",
+  "domainWords": [
+    "مبرمج",
+    "مطور",
+    "مهندس",
+    "محاسب",
+    "مصمم"
+  ],
+  "adminRulePhrases": [],
+  "requestWords": [
+    "مطلوب",
+    "محتاج",
+    "عايز",
+    "عاوز"
+  ],
+  "jobNouns": [
+    "وظيفه",
+    "فرصه عمل"
+  ],
+  "jobSeekerPatterns": [
+    "ب?بحث (عن|علي) (فرصه|عمل|شغل)",
+    "بدور (عن|علي) (فرصه|عمل|شغل)"
+  ],
+  "cvServiceWords": [
+    "\\bcv\\b",
+    "سيره ذاتيه"
+  ],
+  "rentalWords": [],
+  "equipmentWords": []
+}
