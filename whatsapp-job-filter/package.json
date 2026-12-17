@@ -21,6 +21,7 @@
     "qrcode-terminal": "^0.12.0"
   },
   "allowScripts": {
+    "better-sqlite3@13.2.0": false,
     "@whiskeysockets/baileys@7.0.2": true,
     "protobufjs@7.6.6": true
   }

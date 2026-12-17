@@ -12,6 +12,9 @@
 !.github/
 !.github/**
 
+!docs/
+!docs/**
+
 !scripts/
 !scripts/**
 
