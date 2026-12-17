@@ -210,7 +210,7 @@ function sendHeartbeatReport() {
     `🟡 Unclear: ${unclear}\n` +
     `🚫 Not a job post: ${notJobPost}\n` +
     `♻️ Duplicates: ${duplicates}\n\n` +
-    `🟢 Status: connected`
+    (waState === 'open' ? `🟢 Status: connected` : waState === 'logged_out' ? `🔴 Status: logged out, scan a new QR code (scripts\\relink-whatsapp.ps1)` : `🟠 Status: disconnected`)
   );
 }
 
@@ -560,7 +560,6 @@ async function startBot() {
         hasNotifiedStart = true;
         // The startup notification is now dynamic and mentions the engine name that was chosen
         sendSystemMessage('The system started and is monitoring the job groups ✅');
-        startHeartbeat();
       }
     }
 
@@ -674,4 +673,6 @@ function startHealthOnly() {
 }
 
 startHealthOnly();
+// The periodic report starts with the process, not with a successful connection, so an outage or logout shows up in it
+startHeartbeat();
 startBot();
