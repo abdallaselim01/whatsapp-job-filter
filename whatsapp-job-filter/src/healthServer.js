@@ -6,7 +6,14 @@ const http = require('http');
 function createHealthServer({ getPort, getInFlight = () => 0, getStatus = () => ({}), host = '127.0.0.1', log = console.log, logError = console.error }) {
   let srv = null;
   let current = null;
+  // The server answers this computer only, but a web page can still send it a request: one that points its own hostname at 127.0.0.1
+  // (DNS rebinding) carries that hostname in Host, and a browser names its Origin. The watchdog and the scripts send neither.
+  const LOOPBACK_HOST = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i;
   const handler = (req, res) => {
+    const host = req.headers.host;
+    if ((host !== undefined && !LOOPBACK_HOST.test(host)) || req.headers.origin !== undefined) {
+      res.writeHead(403, { 'Content-Type': 'text/plain' }); res.end('forbidden'); return;
+    }
     const route = (req.url || '').split('?')[0];
     if (route === '/health') { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('ok'); return; }
     // /health = the process is alive (the watchdog restarts on it) | /status = the state of the WhatsApp connection itself
