@@ -1,4 +1,4 @@
-﻿// This module saves a record of every evaluated ad (Accepted/Rejected/Unclear) in a CSV file
+// This module saves a record of every evaluated ad (Accepted/Rejected/Unclear) in a CSV file
 // so you have a complete archive you can go back to and review later in Excel/Google Sheets
 // (note: the decision value written in the CSV was changed from Arabic to English on 31 Jul 2026 - old rows before that date stay Arabic and new ones are English - this file is not read programmatically, so there is no functional effect)
 
@@ -23,7 +23,7 @@ function escapeCsv(value) {
 function logJobPost({ groupName, decision, reason, jobTitle, originalText, answeredBy }) {
   ensureHeader();
   const row = [
-    new Date().toLocaleString(require('./timezone').LOCALE),
+    new Date().toLocaleString(require('./timezone').LOG_LOCALE),
     groupName,
     decision,
     reason,
