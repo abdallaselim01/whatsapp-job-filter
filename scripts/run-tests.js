@@ -14,7 +14,7 @@ if (process.platform === 'win32') {
   const wd = path.join(dir, 'watchdog.ps1');
   for (const f of fs.readdirSync(dir).filter((n) => /^test-watchdog-.*\.ps1$/.test(n)).sort()) {
     const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(dir, f), '-Target', wd];
-    if (f === 'test-watchdog-format.ps1') args.push('-OutFile', path.join(require('os').tmpdir(), 'watchdog-format-test.txt'));
+    if (f === 'test-watchdog-format.ps1') args.push('-OutFile', path.join((fs.mkdirSync(path.join(dir, '..', 'test-tmp'), { recursive: true }), path.join(dir, '..', 'test-tmp')), 'watchdog-format-test.txt'));
     const r = spawnSync('powershell.exe', args, { encoding: 'utf8' });
     const ok = r.status === 0;
     console.log((ok ? 'PASS ' : 'FAIL ') + f);
