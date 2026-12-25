@@ -89,6 +89,15 @@ const quiet = () => {};
   ok(!r1.technical_failure && r1.answeredBy === 'Gemini (Key 1) - gemini-4-hydrogen' && n1 === 3, '11) first message: Groq 1 and 2 refused (429) and Gemini replied (3 calls)');
   ok(n2 === 1 && r2.answeredBy === 'Gemini (Key 1) - gemini-4-hydrogen', '12) second message: Groq skipped per retry-after, only one call (no wasted calls)');
 
+  write(cfgFile, CFG); write(envFile, envFull);
+  const rr = mk();
+  const first = rr.usable()[0];
+  rr.reportSuccess(first);
+  ok(rr.usable()[0] !== first && rr.usable()[0].model === first.model && rr.usable()[5] === first, '13) rotation: a used key moves to the end of its model');
+  const second = rr.usable()[0];
+  rr.reportSuccess(second, { remaining: 100, needed: 900, resetMs: 5000 });
+  ok(!rr.usable().includes(second) && rr.msUntilFree() === 5000, '14) not enough quota: the key is skipped before being refused');
+
   // scratch inside test-tmp: deploy.ps1 moves it to the Recycle Bin (no permanent delete)
   console.log(failed === 0 ? `All tests passed (${passed})` : `${failed} tests failed`);
   process.exit(failed === 0 ? 0 : 1);

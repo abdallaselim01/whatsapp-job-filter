@@ -37,6 +37,18 @@ function parseRetryAfterMs(headers, body) {
   return m ? Number(m[1]) * 1000 : 0;
 }
 
+// Groq duration format in quota headers: "7.66s", "2m59.56s" or "120ms"
+function parseDurationMs(text) {
+  const unit = { h: 3600000, m: 60000, s: 1000, ms: 1 };
+  return [...String(text || '').matchAll(/([\d.]+)(ms|h|m|s)/g)].reduce((sum, m) => sum + Number(m[1]) * unit[m[2]], 0);
+}
+
+function tokenQuota(headers, usage) {
+  const raw = headers && headers.get && headers.get('x-ratelimit-remaining-tokens');
+  if (raw === null || raw === undefined || raw === '') return null;
+  return { remaining: Number(raw), needed: Number(usage && usage.total_tokens) || 0, resetMs: parseDurationMs(headers.get('x-ratelimit-reset-tokens')) };
+}
+
 function quotaScope(body) {
   const b = String(body);
   if (/PerDay|per day|\(TPD\)|\(RPD\)/i.test(b)) return 'day';
@@ -117,7 +129,7 @@ async function attemptEvaluation(messageText, tier) {
       return { listings: [{ is_job_post: true, decision: "Unclear", reason: "Failed to extract the evaluation from the AI", excerpt: messageText }] };
     }
 
-    return parsed;
+    return { ...parsed, quota: tokenQuota(response.headers, data.usage) };
   } catch (error) {
     clearTimeout(timeoutId);
     if (error.name === 'AbortError') {
@@ -130,8 +142,10 @@ async function attemptEvaluation(messageText, tier) {
 // A single attempt only on this tier (no retry and no waiting). Any failure is thrown immediately and evaluateJobPost moves to the next tier.
 async function tryTier(messageText, tier) {
   try {
+    const startedAt = Date.now();
     const result = await attemptEvaluation(messageText, tier);
-    chain.reportSuccess(tier);
+    console.log(`   ⏱️ replied in ${Date.now() - startedAt} ms${result.quota ? ` (${result.quota.needed} tokens, remaining ${result.quota.remaining})` : ''}`);
+    chain.reportSuccess(tier, result.quota);
     return result;
   } catch (err) {
     console.error(`⚠️  Failed (${tier.label} - ${tier.model}):`, err.message);
@@ -182,7 +196,10 @@ async function evaluateJobPost(messageText) {
 
     // The whole chain failed in this pass: if passes remain we retry from the start of the chain after a short pause
     if (!triedAny || pass === maxPasses) break;
-    const pauseMs = settings.get(sawPerMinuteLimit ? 'ai.passPauseRateLimitMs' : 'ai.passPauseMs');
+    // Per-minute limit: wait only until the first key frees up (at least one second), not the full pause
+    const pauseMs = sawPerMinuteLimit
+      ? Math.min(settings.get('ai.passPauseRateLimitMs'), Math.max(1000, chain.msUntilFree()))
+      : settings.get('ai.passPauseMs');
     console.log(`   ↻ the whole chain failed (pass ${pass}/${maxPasses}) - retrying from the start of the chain after ${pauseMs / 1000} seconds...`);
     await sleep(pauseMs);
   }

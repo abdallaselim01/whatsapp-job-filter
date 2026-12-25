@@ -48,6 +48,8 @@ function createAiChain({ configFile, envFile, notify = () => {}, now = Date.now,
   const blocks = new Map(); // tier.id -> { kind: 'quota'|'badkey', until, reason }
   const retired = new Set(); // `${provider}:${model}`
   const alerted = new Set();
+  const lastUsed = new Map(); // tier.id -> order of last use (spreads load across the keys of one model)
+  let useCounter = 0;
   let invalidAlerted = false;
 
   const say = (text) => { try { Promise.resolve(notify(text)).catch(() => {}); } catch (e) { /* the alert must never stop the system */ } };
@@ -120,9 +122,19 @@ function createAiChain({ configFile, envFile, notify = () => {}, now = Date.now,
   }
 
   // Available tiers in order; if all are skipped, all are tried (skipping is a preference, not a ban)
+  // Model order follows ai_chain.json; within one model the least recently used key goes first
   function usable() {
     const ok = tiers.filter((t) => !isBlocked(t));
-    return ok.length > 0 ? ok : tiers;
+    const list = ok.length > 0 ? ok : tiers;
+    const step = (t) => `${t.provider}:${t.model}`;
+    const order = [...new Set(tiers.map(step))];
+    return [...list].sort((a, b) => order.indexOf(step(a)) - order.indexOf(step(b)) || (lastUsed.get(a.id) || 0) - (lastUsed.get(b.id) || 0));
+  }
+
+  // Soonest time (ms) a quota-skipped key frees up; Infinity if none
+  function msUntilFree() {
+    const waits = tiers.map((t) => blocks.get(t.id)).filter((b) => b && b.kind === 'quota').map((b) => Math.max(0, b.until - now()));
+    return waits.length ? Math.min(...waits) : Infinity;
   }
 
   function block(t, kind, ms, reason) {
@@ -133,6 +145,7 @@ function createAiChain({ configFile, envFile, notify = () => {}, now = Date.now,
   }
 
   function reportFailure(t, err) {
+    lastUsed.set(t.id, ++useCounter);
     const status = err && err.status;
     if (status === 404) {
       const key = `${t.provider}:${t.model}`;
@@ -152,8 +165,13 @@ function createAiChain({ configFile, envFile, notify = () => {}, now = Date.now,
     }
   }
 
-  function reportSuccess(t) {
+  // quota = { remaining, needed, resetMs } from provider headers: skip a key that cannot fit one more request, before it is refused
+  function reportSuccess(t, quota) {
+    lastUsed.set(t.id, ++useCounter);
     if (blocks.delete(t.id)) log(`✅ ${t.label} - ${t.model}: working again`);
+    if (quota && quota.needed > 0 && quota.resetMs > 0 && quota.remaining < quota.needed) {
+      block(t, 'quota', Math.min(quota.resetMs, settings.get('ai.minuteBlockMaxMs')), 'minute quota nearly used up');
+    }
   }
 
   reload(true);
@@ -166,7 +184,7 @@ function createAiChain({ configFile, envFile, notify = () => {}, now = Date.now,
     watcher.on('add', schedule).on('change', schedule);
   }
 
-  return { tiers: () => tiers, usable, reportFailure, reportSuccess, reload: () => reload(false), close: () => (watcher ? watcher.close() : Promise.resolve()) };
+  return { tiers: () => tiers, usable, msUntilFree, reportFailure, reportSuccess, reload: () => reload(false), close: () => (watcher ? watcher.close() : Promise.resolve()) };
 }
 
 module.exports = { createAiChain, defaultPaths: () => ({ configFile: process.env.AI_CHAIN_FILE || path.join(__dirname, '..', 'ai_chain.json'), envFile: process.env.AI_ENV_FILE || path.join(__dirname, '..', '.env') }) };
