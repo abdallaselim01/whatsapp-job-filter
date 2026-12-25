@@ -11,8 +11,8 @@ const settings = require(path.join(app, 'src', 'settings.js'));
 let failed = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) failed++; };
 const H = 3600e3;
 
-fs.mkdirSync(path.join(__dirname, '..', 'logs'), { recursive: true });
-const root = fs.mkdtempSync(path.join(__dirname, '..', 'logs', 't-maint-'));
+fs.mkdirSync(path.join(__dirname, '..', 'test-tmp'), { recursive: true });
+const root = fs.mkdtempSync(path.join(__dirname, '..', 'test-tmp', 't-maint-'));
 const sess = path.join(root, 'whatsapp-job-filter', 'session_baileys');
 fs.mkdirSync(sess, { recursive: true });
 fs.writeFileSync(path.join(sess, 'creds.json'), '{"me":{"id":"x"}}');

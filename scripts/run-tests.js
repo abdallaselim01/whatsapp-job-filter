@@ -22,4 +22,8 @@ if (process.platform === 'win32') {
   }
 }
 console.log(failed.length ? `\n${failed.length} test file(s) failed: ${failed.join(', ')}` : '\nAll test files passed');
-process.exit(failed.length ? 1 : 0);
+// scratch folder of the tests: to the Recycle Bin after a fully passing run; kept for debugging after a failure
+const testTmp = path.join(dir, '..', 'test-tmp');
+const { disposeFiles } = require(path.join(dir, '..', 'whatsapp-job-filter', 'src', 'logRetention.js'));
+const cleanup = !failed.length && fs.existsSync(testTmp) ? disposeFiles([testTmp]) : Promise.resolve();
+cleanup.then(() => process.exit(failed.length ? 1 : 0));
