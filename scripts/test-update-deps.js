@@ -1,7 +1,7 @@
 // test-update-deps.js - the version choice and the bookkeeping of scripts/update-deps.js (no network, no installs).
 'use strict';
 const assert = require('assert');
-const { parseVersion, compareVersions, pickVersion, rewriteAllowScripts, planSignature, isDue } = require('./update-deps');
+const { parseVersion, compareVersions, pickVersion, rewriteAllowScripts, planSignature, isDue, cutoffDate } = require('./update-deps');
 
 const DAY = 86400000;
 const NOW = Date.parse('2026-12-23T10:00:00Z');
@@ -39,4 +39,7 @@ assert.notStrictEqual(planSignature([a]), planSignature([a, b]));
 assert.ok(isDue({}, NOW));
 assert.ok(!isDue({ lastSuccess: ago(2) }, NOW));
 assert.ok(isDue({ lastSuccess: ago(6.5) }, NOW));
+// npm --before gets the date that is 3 days back
+assert.strictEqual(cutoffDate(NOW, 3), '2026-12-20T10:00:00Z');
+assert.strictEqual(cutoffDate(Date.parse('2026-12-25T12:06:00Z'), 3), '2026-12-22T12:06:00Z');
 console.log('ok');

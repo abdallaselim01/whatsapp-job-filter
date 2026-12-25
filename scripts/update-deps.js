@@ -5,8 +5,11 @@
 // WHICH VERSION. For every direct dependency in package.json the newest release that is stable (no -alpha/-beta/-rc/-next/... tag) and
 // at least MIN_AGE_DAYS old (a brand-new release is the one most likely to be pulled again). Major versions are taken too.
 // HELD: packages in HOLD are never changed here. @whiskeysockets/baileys speaks the WhatsApp protocol: a new version can end the linked
-// session (a QR scan then needs someone at the phone), so its upgrade is done on purpose, not by a timer. (A new Baileys also needs
-// matching peer versions of better-sqlite3: npm refuses the pair today.)
+// session (a QR scan then needs someone at the phone), so its upgrade is done on purpose, not by a timer:
+// `node scripts/update-deps.js --include=@whiskeysockets/baileys` does it, with a copy of session_baileys/ taken first and put back on a rollback.
+// (package.json carries an `overrides` entry: Baileys declares an optional peer of better-sqlite3 for an SQLite auth-state helper this project
+// does not use, and npm refuses our newer better-sqlite3 against it without the override.) Every install uses npm --before (3 days back), so the
+// packages Baileys pulls in obey the same minimum age.
 //
 // WHEN IT IS KEPT. The server is stopped through the watchdog (it waits for a quiet moment; maintenance mode, as scripts/stop-server.ps1
 // -Hold), node_modules and the two package files are copied to backups/deps_<time>/, the new versions are installed in place and
@@ -36,6 +39,8 @@ const TASK = 'JobFilter Server (auto-start)';
 const MIN_AGE_DAYS = Number(process.env.DEPS_MIN_AGE_DAYS) || 3;
 const CHECK_EVERY_DAYS = Number(process.env.DEPS_CHECK_EVERY_DAYS) || 6;
 const HOLD = new Set(['@whiskeysockets/baileys']);
+const INCLUDE = new Set(((process.argv.find((a) => a.startsWith('--include=')) || '').slice(10)).split(',').filter(Boolean));   // held packages named on purpose
+const SESSION_DIR = path.join(APP, 'session_baileys');
 const DAY = 86400000;
 
 // ---------------------------------------------------------------- pure helpers (tested in scripts/test-update-deps.js)
@@ -73,6 +78,11 @@ function rewriteAllowScripts(allow, updates) {
 }
 function planSignature(updates) {
   return crypto.createHash('sha256').update(updates.map((u) => `${u.name}@${u.to}`).sort().join('\n')).digest('hex').slice(0, 16);
+}
+/** npm --before takes a moment: nothing published later than `minAgeDays` ago is installed, the packages Baileys pulls in included.
+ *  A whole timestamp, not a day: a release made 3 days and 6 hours ago must not be refused because of the date's midnight. */
+function cutoffDate(now, minAgeDays = MIN_AGE_DAYS) {
+  return new Date(now - minAgeDays * DAY).toISOString().slice(0, 19) + 'Z';
 }
 function isDue(state, now) {
   return !state.lastSuccess || now - Date.parse(state.lastSuccess) >= CHECK_EVERY_DAYS * DAY;
@@ -133,7 +143,7 @@ function plan(now) {
   const deps = readJson(path.join(APP, 'package.json'), {}).dependencies || {};
   const updates = [];
   for (const name of Object.keys(deps)) {
-    if (HOLD.has(name)) continue;
+    if (HOLD.has(name) && !INCLUDE.has(name)) continue;
     const from = installedVersion(name);
     const r = run('npm', ['view', name, 'time', '--json']);
     if (r.status !== 0) return { error: `npm view ${name} failed: ${tail(r, 200)}` };
@@ -172,7 +182,7 @@ function stopServer() { return ps(['-File', path.join(ROOT, 'scripts', 'stop-ser
 
 async function main(now = Date.now()) {
   const state = readJson(STATE_PATH, {});
-  if (!isDue(state, now)) { log(`nothing to do: last successful check ${state.lastSuccess}`); return 0; }
+  if (!INCLUDE.size && !isDue(state, now)) { log(`nothing to do: last successful check ${state.lastSuccess}`); return 0; }
   const { updates, error } = plan(now);
   if (error) { log(`could not check (offline?): ${error}`); return 0; }          // tomorrow's run tries again
   const stamp = new Date(now).toISOString().replace(/[-:T]/g, '').slice(0, 14);
@@ -194,9 +204,11 @@ async function main(now = Date.now()) {
   const pkgFiles = ['package.json', 'package-lock.json'];
   if (!robocopy(nodeModules, path.join(bk, 'node_modules'))) { log('backup of node_modules failed: nothing changed'); await resumeAndVerify(); return 0; }
   for (const f of pkgFiles) fs.copyFileSync(path.join(APP, f), path.join(bk, f));
+  const touchesSession = updates.some((u) => u.name === '@whiskeysockets/baileys');          // the WhatsApp protocol layer: keep the linked session too
+  if (touchesSession && !robocopy(SESSION_DIR, path.join(bk, 'session_baileys'))) { log('backup of session_baileys failed: nothing changed'); await resumeAndVerify(); return 0; }
 
   let reason = null;
-  const install = run('npm', ['install', '--no-audit', '--no-fund', ...updates.map((u) => `${u.name}@${u.to}`)]);
+  const install = run('npm', ['install', '--no-audit', '--no-fund', `--before=${cutoffDate(now)}`, ...updates.map((u) => `${u.name}@${u.to}`)]);
   if (install.status !== 0) reason = `npm install: ${tail(install)}`;
   if (!reason) {                                                                // follow the allowScripts keys to the new versions
     let text = fs.readFileSync(path.join(APP, 'package.json'), 'utf8');
@@ -211,7 +223,7 @@ async function main(now = Date.now()) {
   if (reason) {
     log(`FAILED: ${reason}`);
     stopServer();
-    const back = robocopy(path.join(bk, 'node_modules'), nodeModules);
+    const back = robocopy(path.join(bk, 'node_modules'), nodeModules) && (!touchesSession || robocopy(path.join(bk, 'session_baileys'), SESSION_DIR));
     for (const f of pkgFiles) fs.copyFileSync(path.join(bk, f), path.join(APP, f));
     const up = await resumeAndVerify();
     log(`rolled back: files ${back ? 'restored' : 'NOT restored'}, server ${up ? 'running' : 'NOT confirmed running'}`);
@@ -246,7 +258,7 @@ function takeLock() {
 }
 function releaseLock() { try { fs.rmSync(LOCK_PATH, { force: true }); } catch { /* ignore */ } }
 
-module.exports = { parseVersion, compareVersions, pickVersion, rewriteAllowScripts, planSignature, isDue };
+module.exports = { parseVersion, compareVersions, pickVersion, rewriteAllowScripts, planSignature, isDue, cutoffDate };
 if (require.main === module) {
   if (!takeLock()) { log('another update run is in progress: nothing to do'); process.exit(0); }
   process.on('exit', releaseLock);
