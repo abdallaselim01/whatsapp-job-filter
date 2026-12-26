@@ -1,8 +1,7 @@
-# update-system-tools.ps1 - keeps Node.js (LTS), Git and the GitHub CLI on their newest release through winget.
+﻿# update-system-tools.ps1 - keeps Node.js (LTS), Git and the GitHub CLI on their newest release through winget.
 #
-# These three are system-wide installs (Program Files): replacing them needs an administrator, so this script is run by the elevated
-# scheduled task "JobFilter System Tools Update" (registered once with scripts\install-system-tools-task.ps1, weekly). Run without
-# administrator rights it only reports what is pending and changes nothing.
+# These three are system-wide installs (Program Files). This script runs with NORMAL rights: the winget upgrade itself is done by the
+# task "JobFilter System Tools Install", registered once by an administrator with scripts\install-system-tools-task.ps1.
 #
 #   * nothing pending            -> one log line, nothing else;
 #   * Node pending               -> the server is stopped through the watchdog (maintenance hold, as stop-server.ps1 -Hold), Node is
@@ -21,7 +20,6 @@ $app = Join-Path $root 'whatsapp-job-filter'
 $tools = [ordered]@{ 'OpenJS.NodeJS.LTS' = 'node'; 'Git.Git' = 'git'; 'GitHub.cli' = 'gh' }
 New-Item -ItemType Directory -Path $logs -Force | Out-Null
 function Log($msg) { $line = "[{0}] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $msg; Write-Host $line; Add-Content -Path $logFile -Value $line -Encoding utf8 }
-function Is-Admin { ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) }
 function Alert($text) {
   try {
     $env = @{}; foreach ($l in Get-Content (Join-Path $app '.env')) { if ($l -match '^\s*([A-Z_]+)\s*=\s*(.*)$') { $env[$Matches[1]] = $Matches[2].Trim().Trim('"', "'") } }
@@ -48,31 +46,44 @@ if (-not $pending) {
 }
 Log "pending: $($pending -join ', ')"
 if ($Check) { exit 0 }
-if (-not (Is-Admin)) { Log 'not elevated: nothing changed (the weekly task runs with administrator rights, see scripts\install-system-tools-task.ps1)'; exit 0 }
+# This script has no administrator rights. The upgrade itself is the fixed command inside the task $installTask (see
+# install-system-tools-task.ps1): nothing in this folder ever runs elevated.
+$installTask = 'JobFilter System Tools Install'
+if (-not (Get-ScheduledTask -TaskName $installTask -ErrorAction SilentlyContinue)) {
+  Log "not installed: run scripts\install-system-tools-task.ps1 once as administrator. Nothing changed."
+  Alert "System tools are pending ($($pending -join ', ')). Run scripts\install-system-tools-task.ps1 once as administrator."
+  exit 1
+}
 
 $failed = @()
-foreach ($id in $pending) {
-  $isNode = ($id -eq 'OpenJS.NodeJS.LTS')
-  if ($isNode) {
-    & (Join-Path $PSScriptRoot 'stop-server.ps1') -Hold | Out-Null
-    if ($LASTEXITCODE -ne 0) { Log 'the server could not be stopped (busy?): Node left as it is, the next run tries again'; foreach ($f in 'maintenance.flag', 'stop.request') { Remove-Item -LiteralPath (Join-Path $logs $f) -ErrorAction SilentlyContinue }; continue }   # the watchdog's own control files, not data
+$isNode = $pending -contains 'OpenJS.NodeJS.LTS'
+if ($isNode) {
+  & (Join-Path $PSScriptRoot 'stop-server.ps1') -Hold | Out-Null
+  if ($LASTEXITCODE -ne 0) {
+    Log 'the server could not be stopped (busy?): nothing upgraded, the next run tries again'
+    foreach ($f in 'maintenance.flag', 'stop.request') { Remove-Item -LiteralPath (Join-Path $logs $f) -ErrorAction SilentlyContinue }   # the watchdog's own control files, not data
+    exit 1
   }
-  Log "upgrading $id"
-  winget upgrade --id $id -e --silent --disable-interactivity --accept-package-agreements --accept-source-agreements 2>&1 | Out-Null
-  $code = $LASTEXITCODE
-  $version = & $tools[$id] --version 2>&1 | Select-Object -First 1
-  if ($code -ne 0 -and $code -ne -1978335189) { $failed += "$id (winget exit $code)"; Log "$id upgrade FAILED: winget exit $code" } else { Log "$id now: $version" }
-  if ($isNode) {
-    $before = Ready-Count
-    Remove-Item -LiteralPath (Join-Path $logs 'maintenance.flag') -ErrorAction SilentlyContinue
-    Start-ScheduledTask -TaskName 'JobFilter Server (auto-start)'
-    $up = $false
-    for ($i = 0; $i -lt 30 -and -not $up; $i++) { Start-Sleep -Seconds 10; $up = (Server-Healthy) -and ((Ready-Count) -gt $before) }
-    if (-not $up) { $failed += 'Node: the server did not come back healthy and connected'; Log 'the server did not come back healthy and connected within 5 minutes' }
-    else {
-      & node (Join-Path $PSScriptRoot 'run-tests.js') 2>&1 | Out-Null
-      if ($LASTEXITCODE -ne 0) { $failed += 'Node: the test suite fails on the new version'; Log 'the test suite FAILS on the new Node' } else { Log 'server back and the test suite passes on the new Node' }
-    }
+}
+Log "upgrading $($pending -join ', ')"
+Start-ScheduledTask -TaskName $installTask
+$deadline = (Get-Date).AddMinutes(30)
+do { Start-Sleep -Seconds 10 } while ((Get-ScheduledTask -TaskName $installTask).State -eq 'Running' -and (Get-Date) -lt $deadline)
+$code = (Get-ScheduledTaskInfo -TaskName $installTask).LastTaskResult
+$listing = (winget upgrade --disable-interactivity 2>&1 | Out-String)
+$left = @($pending | Where-Object { $listing -match [regex]::Escape($_) })
+if ($code -ne 0 -or $left) { $failed += "install task result $code, still pending: $($left -join ', ')"; Log "upgrade FAILED: $($failed[-1])" }
+
+if ($isNode) {
+  $before = Ready-Count
+  Remove-Item -LiteralPath (Join-Path $logs 'maintenance.flag') -ErrorAction SilentlyContinue
+  Start-ScheduledTask -TaskName 'JobFilter Server (auto-start)'
+  $up = $false
+  for ($i = 0; $i -lt 30 -and -not $up; $i++) { Start-Sleep -Seconds 10; $up = (Server-Healthy) -and ((Ready-Count) -gt $before) }
+  if (-not $up) { $failed += 'Node: the server did not come back healthy and connected'; Log 'the server did not come back healthy and connected within 5 minutes' }
+  else {
+    & node (Join-Path $PSScriptRoot 'run-tests.js') 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { $failed += 'Node: the test suite fails on the new version'; Log 'the test suite FAILS on the new Node' } else { Log 'server back and the test suite passes on the new Node' }
   }
 }
 if ($failed) {
