@@ -56,7 +56,7 @@
     "checkEveryMs": 3600000,
     "jobTimeoutMs": 1800000,
     "jobMaxBufferBytes": 67108864,
-    "dbBackup": { "maxAgeHours": 24, "keep": 7 },
+    "dbBackup": { "maxAgeHours": 24, "keep": 8 },
     "sessionBackup": { "maxAgeHours": 24, "keep": 3 },
     "decisionsExport": { "maxAgeHours": 24, "keep": 7, "settleMs": 900000 },
     "statsLog": { "rotateBytes": 8388608, "keepTailBytes": 1048576, "keep": 3 },

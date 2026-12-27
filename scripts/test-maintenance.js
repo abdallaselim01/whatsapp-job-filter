@@ -57,14 +57,15 @@ const quiet = async (fn) => { const o = [console.log, console.error]; console.lo
   const chainOk = a.match(/_to_(.+)\.csv$/)[1] === b.match(/^decisions_auto_(.+?)_to_/)[1];
   ok(chainOk, '7) the second export window starts exactly at the end of the first (no gap and no overlap)');
 
-  // Retention: 8 old copies + the two real ones, keep=7 for the database
+  // Retention: 8 old copies + the two real ones, maintenance.dbBackup.keep for the database
   const dbDir = path.join(root, 'backups', 'db');
   for (let i = 1; i <= 8; i++) { const f = path.join(dbDir, `database.db.bak_2026-10-0${i}_0900`); fs.writeFileSync(f, 'x'); const t = new Date(2026, 9, i); fs.utimesSync(f, t, t); }
   const real = dbs().filter((n) => !n.includes('2026-10-')).sort();
   for (const n of real) { const t = new Date(clock - 100 * H); fs.utimesSync(path.join(dbDir, n), t, t); }
   clock += 25 * H;
   disposed.length = 0; await quiet(() => m.tick());
-  ok(dbs().length === 7 && disposed.filter((x) => x.startsWith('database')).length === 4 && disposed.includes('database.db.bak_2026-10-01_0900'), '8) keeping the last 7: the oldest (4 of 11) were removed, oldest name first');
+  const keepDb = settings.get('maintenance.dbBackup.keep');
+  ok(dbs().length === keepDb && disposed.filter((x) => x.startsWith('database')).length === 11 - keepDb && disposed.includes('database.db.bak_2026-10-01_0900'), `8) keeping the last ${keepDb}: the oldest (${11 - keepDb} of 11) were removed, oldest name first`);
 
   // failure then recovery
   fs.renameSync(path.join(sess, 'creds.json'), path.join(root, 'creds.hidden'));
