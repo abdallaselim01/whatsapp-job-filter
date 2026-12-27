@@ -36,6 +36,7 @@ All groups and channels are monitored automatically by JID (`group_registry.json
 - A Telegram bot token (from @BotFather) and your chat ID
 - At least one Groq and/or Gemini API key
 - Windows is the primary target for the silent background mode (PowerShell watchdog, scheduled task). The Node server itself (`whatsapp-job-filter/src/index.js`) is plain Node.
+- To start the server at boot with no window (and keep dependencies current), run once from an elevated PowerShell: `powershell -ExecutionPolicy Bypass -File scripts\install-autostart.ps1`.
 
 ## Setup
 
