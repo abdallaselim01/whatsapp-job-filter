@@ -18,6 +18,14 @@ flowchart LR
     G[Watchdog task] -. health check and restart .-> R
 ```
 
+## Highlights
+
+- **Your criteria, in plain language**: `prompt.md` decides what matches; nothing about your field is hard-coded.
+- **Built not to miss a post**: messages missed while offline are caught up, and a failing model hands over to the next.
+- **Several providers and keys**: an ordered model chain that spreads load and skips what has run out of quota.
+- **Settings without a restart**: every number is in `settings.json`; an invalid file keeps the previous values.
+- **Looks after itself**: watchdog, backups, health checks, queued Telegram alerts and tested dependency updates.
+
 ## How a message flows
 
 1. **Receive.** Live messages are processed immediately. After any disconnection, the missed ones are caught up: they are collected and processed in the order of their original message time (after 20 s of quiet, or 90 s at most).
