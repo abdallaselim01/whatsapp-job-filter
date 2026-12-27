@@ -92,7 +92,7 @@ Keys are never written anywhere else and never printed to the log.
 
 ## Built-in maintenance and protection
 
-- **Maintenance inside the server** (`maintenanceJobs.js`) in a catch-up style, so a laptop that was off still gets its jobs done: database backup (last 7), WhatsApp session backup zip (last 3), daily decisions export to `audit\decisions_auto_*.csv`, size-based rotation of `stats_log.jsonl`, and cleanup of old duplicate fingerprints. Any failure sends one Telegram alert.
+- **Maintenance inside the server** (`maintenanceJobs.js`) in a catch-up style, so a laptop that was off still gets its jobs done: database backup (last 8), WhatsApp session backup zip (last 3), daily decisions export to `audit\decisions_auto_*.csv`, size-based rotation of `stats_log.jsonl`, and cleanup of old duplicate fingerprints. Any failure sends one Telegram alert.
 - **Health check** every 10 minutes (`healthMonitor.js`): a Telegram alert only when a new problem appears (unsent alerts, abnormal silence, low disk space, database integrity).
 - **Process guard** (`processGuard.js`): an unhandled error is logged with its full cause and alerted; the server exits so the watchdog restarts it when the error is fatal or repeats.
 - **Reliable Telegram sending**: quick retries, then an on-disk queue (`telegram_outbox.json`) that is delivered when the internet returns.
@@ -131,4 +131,4 @@ Runs every `scripts\test-*.js` (and the watchdog PowerShell tests on Windows) ag
 MIT, see [LICENSE](LICENSE).
 ## Architecture
 
-See [docs/architecture.md](docs/architecture.md).
+See [docs/architecture.md](docs/architecture.md). Guides: [setup](docs/setup.md), [configuration](docs/configuration.md), [make it yours](docs/CUSTOMIZE.md).
