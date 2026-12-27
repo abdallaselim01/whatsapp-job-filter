@@ -32,7 +32,7 @@ All groups and channels are monitored automatically by JID (`group_registry.json
 
 ## Requirements
 
-- Node.js 22.22 or newer (tested on 26)
+- Node.js 22.22.2+, 24.15+ or 26+, with npm 12 or newer (`npm install -g npm@12`; tested on 22 and 26)
 - A Telegram bot token (from @BotFather) and your chat ID
 - At least one Groq and/or Gemini API key
 - Windows is the primary target for the silent background mode (PowerShell watchdog, scheduled task). The Node server itself (`whatsapp-job-filter/src/index.js`) is plain Node.

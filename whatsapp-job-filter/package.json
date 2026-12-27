@@ -6,7 +6,7 @@
   "type": "commonjs",
   "license": "MIT",
   "keywords": ["whatsapp", "baileys", "telegram", "job-filter", "groq", "gemini", "automation"],
-  "engines": { "node": ">=22.22" },
+  "engines": { "node": "^22.22.2 || ^24.15.0 || >=26.0.0", "npm": ">=12" },
   "scripts": {
     "start": "node src/index.js",
     "test": "node ../scripts/run-tests.js"
