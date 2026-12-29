@@ -5,6 +5,7 @@ const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLat
 require('./consoleStamp'); // timestamp on every log line (must come before consoleRedact)
 require('./consoleRedact'); // redacts libsignal session dumps (encryption keys) from server.out.log - see consoleRedact.js
 const pino = require('pino');
+const { createBatchDedupe } = require('./batchDedupe');
 const { baileysLogger } = require('./baileysLogger'); // custom logger for Baileys (warn+ in logs\baileys-warn.log) instead of silent
 const qrcode = require('qrcode-terminal');
 const QRCode = require('qrcode');
@@ -586,21 +587,15 @@ async function startBot() {
 
   const processUpsertBatchCore = async (messages, type) => {
 
-    // Duplicate-prevention improvement (TKT Section 20 - part 1): a fast in-memory check (transient, reset with every new batch)
-    // using msg.key.id to prevent processing the same message twice if WhatsApp/Baileys sent it more than once in the same upsert batch
-    // this is a very light check (Set.has) and happens before anything else, even before reading the group or the text
-    const processedMessageIds = new Set();
+    // Duplicate prevention within one batch: a fast in-memory check, reset with every new batch, so that a message
+    // WhatsApp/Baileys sent more than once in the same upsert is processed once. A decryption stub is not a copy.
+    const isDuplicate = createBatchDedupe(undecryptable.isStub);
 
     for (const msg of messages) {
       let rawId = null;
       try {
         const msgId = msg.key?.id;
-        if (msgId) {
-          if (processedMessageIds.has(msgId)) {
-            continue; // the same message was sent more than once in the same batch - ignore the duplicate copy immediately
-          }
-          processedMessageIds.add(msgId);
-        }
+        if (isDuplicate(msg)) continue; // the same message twice in one batch
 
         const jid = msg.key.remoteJid;
         if (!jid || !(jid.endsWith('@g.us') || isChannelJid(jid))) continue;

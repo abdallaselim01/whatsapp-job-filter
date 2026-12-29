@@ -180,7 +180,29 @@ async function resumeAndVerify() {
 
 function stopServer() { return ps(['-File', path.join(ROOT, 'scripts', 'stop-server.ps1'), '-Hold'], { timeout: 420000 }).status === 0; }
 
+// One log line when the public copy is behind the project. It only looks: nothing is copied or pushed.
+function mirrorDrift(root = ROOT, mirror = path.join(root, 'whatsapp-job-filter-publish')) {
+  if (!fs.existsSync(path.join(mirror, '.git'))) return '';
+  const r = spawnSync('git', ['-C', mirror, 'log', '-1', '--format=%ct'], { encoding: 'utf8', windowsHide: true, timeout: 30000 });
+  const since = Number(String(r.stdout || '').trim()) * 1000;
+  if (r.status !== 0 || !since) return '';
+  const behind = [];
+  for (const folder of ['whatsapp-job-filter/src', 'scripts']) {
+    const dir = path.join(root, folder);
+    if (!fs.existsSync(dir)) continue;
+    for (const name of fs.readdirSync(dir)) {
+      const file = path.join(dir, name);
+      const stat = fs.statSync(file);
+      if (!stat.isFile() || stat.mtimeMs <= since) continue;
+      const twin = path.join(mirror, folder, name);
+      if (!fs.existsSync(twin) || !fs.readFileSync(twin).equals(fs.readFileSync(file))) behind.push(`${folder}/${name}`);
+    }
+  }
+  return behind.length ? `the public copy is behind: ${behind.length} file(s), e.g. ${behind.slice(0, 3).join(', ')}` : '';
+}
+
 async function main(now = Date.now()) {
+  try { const note = mirrorDrift(); if (note) log(note); } catch (e) { log(`the public copy could not be compared: ${e.message}`); }
   const state = readJson(STATE_PATH, {});
   if (!INCLUDE.size && !isDue(state, now)) { log(`nothing to do: last successful check ${state.lastSuccess}`); return 0; }
   const { updates, error } = plan(now);
@@ -258,7 +280,7 @@ function takeLock() {
 }
 function releaseLock() { try { fs.rmSync(LOCK_PATH, { force: true }); } catch { /* ignore */ } }
 
-module.exports = { parseVersion, compareVersions, pickVersion, rewriteAllowScripts, planSignature, isDue, cutoffDate };
+module.exports = { mirrorDrift, parseVersion, compareVersions, pickVersion, rewriteAllowScripts, planSignature, isDue, cutoffDate };
 if (require.main === module) {
   if (!takeLock()) { log('another update run is in progress: nothing to do'); process.exit(0); }
   process.on('exit', releaseLock);

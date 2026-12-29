@@ -38,6 +38,26 @@ flowchart LR
 
 All groups and channels are monitored automatically by JID (`group_registry.json`); new ones are added by themselves. Channels are selected with `CHANNEL_INVITE_CODES` in `.env`.
 
+## Sample alert
+
+The layout of the Telegram message the server sends (all values here are made up):
+
+```text
+🟢 New matching job opportunity/opportunities
+━━━━━━━━━━━━━━━
+📍 Group: Example Jobs Group
+🕐 Time: <date and time of the post>
+━━━━━━━━━━━━━━━
+
+✅ Example job title: matches the configured criteria
+
+━━━━━━━━━━━━━━━
+📄 Full original message text:
+(the post exactly as it was received)
+
+🤖 Evaluated by: <provider and model>
+```
+
 ## Requirements
 
 - Node.js 22.22.2+, 24.15+ or 26+, with npm 12 or newer (`npm install -g npm@12`; tested on 22 and 26)
